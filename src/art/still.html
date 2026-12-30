@@ -1,0 +1,18 @@
+<!doctype html>
+<!-- 積み木の絵を、止まった画像として書き出すためのページ。export.py が Chrome で開いて撮る。
+     ?form=形の名前&ground=机の色&w=幅 -->
+<html lang="ja"><head><meta charset="utf-8"><title>still</title><style>body{margin:0}canvas{display:block}</style></head><body>
+<script type="module">
+import { Blocks } from '../assets/js/blocks.js';
+import { FORMS, IDS, PLAY, THEMES } from '../assets/js/forms.js';
+const q = new URLSearchParams(location.search), form = q.get('form'), th = THEMES[q.get('ground')], w = +(q.get('w') || 1520), h = Math.round(w * 0.8);
+const c = document.createElement('canvas'); c.width = w; c.height = h; document.body.append(c);
+const art = new Blocks(), f = FORMS[form](+(q.get('t') || PLAY[form].rest), [0, 0, 1]);
+const draw = () => {
+  if (!art.ready()) { requestAnimationFrame(draw); return; }
+  // 縦横とも2倍で描いてから縮めて、輪郭をなめらかにする
+  art.draw(IDS.map((id, i) => ({ ...f[id], c: th.color[i] })), w * 2, h * 2, { x: 0, y: 0, hw: 7.6, hh: 6.08 }, [0, 0, 22], th.ground);
+  const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(art.canvas, 0, 0, w * 2, h * 2, 0, 0, w, h); document.title = 'ok';
+};
+draw();
+</script></body></html>

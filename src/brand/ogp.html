@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- SNSなどで共有されたときの画像（1200×630）のもと。art/export.py が Chrome で開いて撮り、assets/ogp.jpg にする -->
+<html lang="ja"><head><meta charset="utf-8"><title>ogp</title>
+<style>
+@font-face{font-family:S;src:url(../fonts/LINESeedJP-Bold.ttf)}
+*{margin:0;box-sizing:border-box}
+body{width:1200px;height:630px;overflow:hidden;position:relative;color:#1b1e24;background:#eef1f3}
+canvas{position:absolute;left:0;top:0;width:1200px;height:630px}
+h1{position:absolute;left:62px;top:166px;font:700 68px/1.36 S;font-feature-settings:"palt" 1;white-space:nowrap}
+h1 span{display:block}
+p{position:absolute;left:64px;top:482px;font:700 21px/1.75 S;white-space:nowrap}
+.logo{position:absolute;left:64px;top:52px;width:208px}
+</style></head><body>
+<canvas width="1200" height="630"></canvas>
+<div class="logo"></div><h1><span>マーケティングと</span><span>クリエイティブの</span><span>会社です。</span></h1><p>広告、LP・Webサイト、動画の制作から、<br>デジタル広告の運用、効果測定まで。</p>
+<script type="module">
+import { Blocks } from '../assets/js/blocks.js';
+import { FORMS, IDS, THEMES } from '../assets/js/forms.js';
+const L = await (await fetch('logo.json')).json(), [vx, vy, vw, vh] = L.viewBox;
+const eye = ([x, y, w, h]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#ffc917"/><circle cx="${x + w / 2}" cy="${y + h / 2}" r="${h * 0.28}" fill="#1b1e24"/>`;
+document.querySelector('.logo').innerHTML = `<svg viewBox="${vx} ${vy} ${vw} ${vh}" width="208"><path d="${L.d}" fill="#1b1e24"/>${L.eyes.map(eye).join('')}</svg>`;
+
+const x = document.querySelector('canvas').getContext('2d'), art = new Blocks(), f = FORMS.creative(0, [0, 0, 1]), th = THEMES.mist;
+const unit = 39.6, mid = [886, 320]; // 1目盛りの大きさと、絵の中心（画面の px）
+const draw = () => {
+  if (!art.ready()) { requestAnimationFrame(draw); return; }
+  art.draw(IDS.map((id, i) => ({ ...f[id], c: th.color[i] })), 2400, 1260, { x: (600 - mid[0]) / unit, y: (mid[1] - 315) / unit, hw: 600 / unit, hh: 315 / unit }, [0, 0, 22], th.ground);
+  x.imageSmoothingQuality = 'high'; x.drawImage(art.canvas, 0, 0, 2400, 1260, 0, 0, 1200, 630); document.title = 'ok';
+};
+draw();
+</script></body></html>

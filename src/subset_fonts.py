@@ -1,59 +1,49 @@
 #!/usr/bin/env python3
-"""見出し用フォントを、サイトで使う文字だけに絞って src/assets/fonts/ に作り直す。
+"""書体を、サイトで使う文字だけに絞って src/assets/fonts/ に作り直す。
 
 使い方: python3 src/build.py && python3 src/subset_fonts.py && python3 src/build.py
-        （1回目のビルドで文字を集め、フォントを作り、2回目のビルドで public/ に入れる）
+        （1回目のビルドで文字を集め、書体を作り、2回目のビルドで public/ に入れる）
 必要なもの: pip install fonttools brotli
-元のフォント（SIL Open Font License 1.1）は src/fonts/ にある。
+元の書体（すべて SIL Open Font License 1.1）は src/fonts/ にある。
+- LINE Seed JP Bold … 見出しと、大きな数字
+- Zen Kaku Gothic New Medium / Bold … 本文
 """
-import pathlib
-import re
-import string
+import json
 
 from fontTools import subset
 from fontTools.ttLib import TTFont
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-PUBLIC = ROOT / "public"
-FONTS_SRC = ROOT / "src" / "fonts"
-FONTS_OUT = ROOT / "src" / "assets" / "fonts"
-ASCII = string.ascii_letters + string.digits + string.punctuation + " "
-EXTRA = "→↗←↑↓★♪©×・「」『』（）、。：；！？〜ー…％＆＠"
+from chars import ROOT, collect
 
-
-def site_chars():
-    chars = set(ASCII) | set(EXTRA)
-    pages = sorted(PUBLIC.glob("*.html"))
-    if not pages:
-        raise SystemExit("public/ にHTMLがありません。先に python3 src/build.py を実行してください。")
-    for f in pages:
-        text = re.sub(r"<(script|style)\b.*?</\1>", "", f.read_text(encoding="utf-8"), flags=re.S)
-        chars |= set(re.sub(r"<[^>]+>", "", text))
-    return "".join(sorted(c for c in chars if not c.isspace() or c == " "))
+SRC = ROOT / "src" / "fonts"
+OUT = ROOT / "src" / "assets" / "fonts"
 
 
 def make(src_name, out_name, text):
     opts = subset.Options()
     opts.flavor = "woff2"
-    opts.layout_features = ["*"]
-    opts.drop_tables += ["DSIG"]
-    font = TTFont(FONTS_SRC / src_name)
+    opts.layout_features = ["palt", "kern", "liga", "ccmp", "locl", "tnum"]
+    opts.drop_tables += ["DSIG", "vhea", "vmtx", "VORG"]
+    opts.name_IDs = [0, 1, 2, 3, 4, 5, 6, 13, 14]
+    font = TTFont(SRC / src_name)
+    missing = [c for c in text if ord(c) not in font.getBestCmap()]
     sub = subset.Subsetter(opts)
     sub.populate(text=text)
     sub.subset(font)
-    out = FONTS_OUT / out_name
     font.flavor = "woff2"
+    out = OUT / out_name
     font.save(out)
-    print(f"  {out.relative_to(ROOT)}  ({out.stat().st_size:,} bytes)")
+    print(f"  {out.name}: {len(text)}字、{out.stat().st_size:,}バイト" + (f"、書体にない字 {''.join(missing)}" if missing else ""))
 
 
 def main():
-    FONTS_OUT.mkdir(parents=True, exist_ok=True)
-    text = site_chars()
-    print(f"文字数: {len(text)}")
-    make("ZenKakuGothicNew-Black.ttf", "zen-kaku-gothic-new-900.woff2", text)
-    make("ArchivoBlack-Regular.ttf", "archivo-black.woff2", ASCII)
-    (FONTS_SRC / "chars.txt").write_text(text, encoding="utf-8")
+    head, body = collect()
+    OUT.mkdir(parents=True, exist_ok=True)
+    make("LINESeedJP-Bold.ttf", "line-seed-jp-700.woff2", head)
+    make("ZenKakuGothicNew-Medium.ttf", "zen-kaku-gothic-new-500.woff2", body)
+    make("ZenKakuGothicNew-Bold.ttf", "zen-kaku-gothic-new-700.woff2", body)
+    # check.py が「書体に入っていない字がないか」を見るための控え
+    (SRC / "chars.json").write_text(json.dumps({"head": head, "body": body}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
